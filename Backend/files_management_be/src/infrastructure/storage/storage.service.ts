@@ -118,6 +118,27 @@ export class StorageService {
         };
     }
 
+    async generateDownloadURL(objectKey: string, fileName: string) {
+        const command = new GetObjectCommand({
+            Bucket: this.configService.MINIO_BUCKET,
+            Key: objectKey,
+            ResponseContentDisposition: `attachment; filename="${encodeURIComponent(fileName)}"`
+        });
+
+        const url = await getSignedUrl(
+            this.s3Client,
+            command,
+            {
+                expiresIn: 300,
+            },
+        );
+
+        return {
+            url,
+            expiresIn: 300,
+        };
+    }
+
     async getObjectStream(objectKey: string): Promise<Readable> {
         const result = await this.s3Client.send(
             new GetObjectCommand({

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { AuthenticatedRequest } from "src/common/interfaces/authenticated-request.interface";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { CreateFileUploadDTO } from "./dtos/create-file-upload.dto";
@@ -7,6 +7,7 @@ import { RenameFileDTO } from "./dtos/rename-file.dto";
 import { FileUploadService } from "./services/file-upload.service";
 import { FileQueryService } from "./services/fire-query.service";
 import { FileMutationService } from "./services/fire-mutation.service";
+import type { Response } from "express";
 
 @Controller("file")
 export class FileController {
@@ -102,5 +103,39 @@ export class FileController {
         @Param("fileId") fileId: string,
     ) {
         return this.fileMutationService.restoreFile(req.user.id, fileId);
+    }
+
+    @Get(":fileId/signature-url")
+    @UseGuards(JwtAuthGuard)
+    downloadFile(
+        @Req() req: AuthenticatedRequest,
+        @Param("fileId") fileId: string,
+    ) {
+        return this.fileQueryService.downloadFile(req.user.id, fileId);
+    }
+
+    @Get(":fileId/download")
+    async downloadSignedFile(
+        @Param("fileId") fileId: string,
+        @Query("versionId") versionId: string,
+        @Query("expiresAt") expiresAt: string,
+        @Query("signature") signature: string,
+        @Res() res: Response,
+    ) {
+        const result = await this.fileQueryService.getSignedDownloadFile(
+            fileId,
+            versionId,
+            Number(expiresAt),
+            signature,
+        );
+
+        res.setHeader("Content-Type", "application/octet-stream");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename*=UTF-8''${encodeURIComponent(result.fileName)}`,
+        );
+        res.setHeader("Content-Length", result.size.toString());
+
+        result.stream.pipe(res);
     }
 }

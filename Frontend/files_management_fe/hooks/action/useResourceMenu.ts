@@ -12,6 +12,9 @@ import { useResourceDetailStore } from "@/stores/resource-detail.store";
 import { useConfirmDialogStore } from "@/stores/confirm-dialog.store";
 import { useResourceDialogStore } from "@/stores/resource-dialog.store";
 import { useDeleteFile } from "../file/useDeleteFile.hook";
+import { useDownloadFile } from "../file/useDownloadFile.hook";
+import { useDownloadNotificationStore } from "@/stores/download-notification.store";
+import { toast } from "@/components/ui/toast";
 
 export function useResourceMenu(
     resourceId: string,
@@ -63,6 +66,15 @@ export function useResourceMenu(
         resourceType
     );
 
+    const {
+        mutate: generateDownloadUrl,
+        isPending: isDownloadLoading,
+    } = useDownloadFile();
+
+    const showDownloadNotification = useDownloadNotificationStore(
+        (state) => state.showNotification
+    );
+
     const isFolder = resourceType === ResourceType.FOLDER;
     const isFile = resourceType === ResourceType.FILE;
 
@@ -78,8 +90,33 @@ export function useResourceMenu(
                 case ActionType.DOWNLOAD:
                     return {
                         ...newItem,
+                        disabled: isDownloadLoading,
                         onClick: () => {
-                            console.log("DOWNLOAD:", resourceType, resourceId);
+                            console.log("DOWNLOAD CLICK")
+                            openConfirm({
+                                title: "Download file?",
+                                description: `Are you sure you want to download "${resourceName}"?`,
+                                confirmText: "Download",
+                                cancelText: "Cancel",
+                                onConfirm: () => {
+                                    generateDownloadUrl(resourceId, {
+                                        onSuccess: (data) => {
+                                            console.log("CONFIRM CLICK");
+                                            showDownloadNotification({
+                                                fileName: data.fileName,
+                                                downloadUrl: data.downloadUrl,
+                                                expiresIn: data.expiresIn,
+                                            });
+                                        },
+                                        onError: (error) => {
+                                            toast.add({
+                                                type: "error",
+                                                description: error.message,
+                                            });
+                                        },
+                                    });
+                                },
+                            });
                         },
                     };
 

@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { PermissionType } from "@prisma/client";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { PermissionType, ScanStatus } from "@prisma/client";
 import { StorageService } from "src/infrastructure/storage/storage.service";
 import { ACLService } from "src/modules/acl/acl.service";
 import { ActivityService } from "src/modules/activity/activity.service";
@@ -9,6 +9,8 @@ import { NotificationService } from "src/modules/notification/notification.servi
 import { PrismaService } from "src/prisma/prisma.service";
 import { FileDetailResponseDTO } from "../dtos/file-detail-response.dto";
 import { FileResponseDTO } from "../dtos/file-response.dto";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { AppConfigService } from "src/config/app_config.service";
 
 @Injectable()
 export class FileQueryService {
@@ -18,8 +20,7 @@ export class FileQueryService {
         private readonly driveService: DriveService,
         private readonly folderService: FolderService,
         private readonly aclService: ACLService,
-        private readonly activityService: ActivityService,
-        private readonly notificationService: NotificationService
+        private readonly configService: AppConfigService
     ) { }
 
     async getDriveFiles(userId: string, driveId: string) {
@@ -357,5 +358,105 @@ export class FileQueryService {
                 permissionType: owner.permissionType,
             };
         });
+    }
+
+    async downloadFile(userId: string, fileId: string) {
+        const file = await this.prisma.file.findUnique({
+            where: { id: fileId },
+            include: {
+                acls: {
+                    where: { userId },
+                },
+                latestVersion: {
+                    include: { blob: true },
+                },
+            },
+        });
+        if (!file) throw new NotFoundException("File not found!");
+
+        const userACL = file.acls[0];
+        if (!userACL)
+            throw new ForbiddenException("You don't have permission to download this file!");
+
+        const fileVersion = file.latestVersion;
+
+        if (!fileVersion || !fileVersion.isUploaded) {
+            throw new BadRequestException("File has not been uploaded!");
+        }
+
+        if (fileVersion.scanStatus !== ScanStatus.VALID)
+            throw new BadRequestException("File has not passed antivirus scan!");
+
+
+        const expiresAt = Date.now() + 15_000;
+        const payload = `${file.id}:${fileVersion.id}:${expiresAt}`;
+
+        const signature = createHmac("sha256", this.configService.DOWNLOAD_SECRET)
+            .update(payload)
+            .digest("hex");
+
+        const downloadUrl =
+            `${this.configService.API_URL}/api/v1.0/file/${file.id}/download` +
+            `?versionId=${fileVersion.id}` +
+            `&expiresAt=${expiresAt}` +
+            `&signature=${signature}`;
+
+        return {
+            fileId: file.id,
+            fileName: file.name,
+            downloadUrl,
+            expiresIn: 15,
+        };
+    }
+
+    async getSignedDownloadFile(fileId: string, versionId: string, expiresAt: number, signature: string) {
+        if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now())
+            throw new BadRequestException("Download link has expired!");
+
+        const payload = `${fileId}:${versionId}:${expiresAt}`;
+
+        const expectedSignature = createHmac(
+            "sha256",
+            this.configService.DOWNLOAD_SECRET,
+        )
+            .update(payload)
+            .digest("hex");
+
+        if (
+            !/^[a-f0-9]{64}$/i.test(signature) ||
+            !timingSafeEqual(
+                Buffer.from(expectedSignature, "hex"),
+                Buffer.from(signature, "hex"),
+            )
+        ) {
+            throw new ForbiddenException("Invalid download signature!");
+        }
+
+        const fileVersion = await this.prisma.fileVersion.findUnique({
+            where: { id: versionId },
+            include: {
+                file: true,
+                blob: true,
+            },
+        });
+
+        if (!fileVersion || fileVersion.fileId !== fileId) {
+            throw new NotFoundException("File version not found!");
+        }
+
+        if (
+            !fileVersion.isUploaded ||
+            fileVersion.scanStatus !== ScanStatus.VALID
+        ) throw new BadRequestException("File is not available for download!");
+
+        const stream = await this.storageService.getObjectStream(
+            fileVersion.blob.relPath,
+        );
+
+        return {
+            stream,
+            fileName: fileVersion.file.name,
+            size: fileVersion.size,
+        };
     }
 }

@@ -2,6 +2,7 @@ import { ErrorCode } from "@/constants/error-code";
 import axiosClient from "@/lib/axios/axios";
 import { createApiResponseSchema } from "@/schemas/api-response.schema";
 import { CommonResponse, commonResponseSchema } from "@/schemas/common/common-response.schema";
+import { DownloadFileResponse, downloadFileResponseSchema } from "@/schemas/file/download-file-response.schema";
 import { FileDetailResponse, fileDetailResponseSchema } from "@/schemas/file/file-detail-response.schema";
 import { FilePreviewResponse, filePreviewResponseSchema } from "@/schemas/file/file-preview-response.schema";
 import { FileListResponse, fileListResponseSchema, TrashFileListResponse, trashFileListResponseSchema } from "@/schemas/file/file-response.schema";
@@ -270,4 +271,40 @@ export const fileService = {
             throw new Error("Failed to get trash files");
         }
     },
+
+    getDownloadUrl: async (fileId: string): Promise<DownloadFileResponse> => {
+        try {
+            const response = await axiosClient.get(
+                `/file/${fileId}/signature-url`
+            );
+
+            const result = createApiResponseSchema(
+                downloadFileResponseSchema
+            ).parse(response.data);
+
+            return result.data!;
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const responseData = error.response?.data;
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
+                    throw new Error("File not found");
+                }
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to download this file");
+                }
+
+                if (responseData?.error?.code === ErrorCode.BAD_REQUEST) {
+                    throw new Error(
+                        responseData?.error?.message ?? "Cannot download this file"
+                    );
+                }
+            }
+
+            throw new Error("Can't connect to server");
+        }
+    },
+
+    
 }

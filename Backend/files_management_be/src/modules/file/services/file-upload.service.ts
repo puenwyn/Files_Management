@@ -1,14 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { StorageService } from "src/infrastructure/storage/storage.service";
 import { ACLService } from "src/modules/acl/acl.service";
-import { ActivityService } from "src/modules/activity/activity.service";
 import { DriveService } from "src/modules/drive/drive.service";
 import { FolderService } from "src/modules/folder/folder.service";
-import { NotificationService } from "src/modules/notification/notification.service";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateFileUploadDTO } from "../dtos/create-file-upload.dto";
-import { PermissionType, Prisma } from "@prisma/client";
+import { PermissionType, Prisma, ScanStatus } from "@prisma/client";
 import { CompleteFileUploadDTO } from "../dtos/complete-file-upload.dto";
+import { AntivirusService } from "src/infrastructure/antivirus/antivirus.service";
 
 @Injectable()
 export class FileUploadService {
@@ -19,8 +18,7 @@ export class FileUploadService {
         private readonly driveService: DriveService,
         private readonly folderService: FolderService,
         private readonly aclService: ACLService,
-        private readonly activityService: ActivityService,
-        private readonly notificationService: NotificationService,
+        private readonly antivirusService: AntivirusService
     ) { }
 
     private async getDriveIdFromFolder(
@@ -265,9 +263,17 @@ export class FileUploadService {
 
         if (!object.exists) throw new NotFoundException("Uploaded file was not found in storage!");
 
-        if (object.size !== Number(fileVersion.size)) throw new BadRequestException(
-            "Uploaded file size does not match!",
+        if (object.size !== Number(fileVersion.size))
+            throw new BadRequestException("Uploaded file size does not match!");
+
+        const scanResult = await this.antivirusService.scanFile(
+            fileVersion.id,
+            objectKey,
         );
+
+        if (scanResult.status !== ScanStatus.VALID)
+            throw new BadRequestException("File failed antivirus scan!");
+
 
         const updatedVersion = await this.prisma.$transaction(async (tx) => {
             const currentVersion = await tx.fileVersion.findUnique({
@@ -280,9 +286,8 @@ export class FileUploadService {
                 },
             });
 
-            if (!currentVersion) {
-                throw new NotFoundException("File version is not found!");
-            }
+            if (!currentVersion) throw new NotFoundException("File version is not found!");
+
 
             if (currentVersion.isUploaded) {
                 return currentVersion;

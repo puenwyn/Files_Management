@@ -18,6 +18,10 @@ export class AppConfigService {
         return this.configService.getOrThrow<EnvSchemaType['ENABLE_SWAGGER']>('ENABLE_SWAGGER');
     }
 
+    get API_URL(): string {
+        return this.configService.getOrThrow<EnvSchemaType['API_URL']>('API_URL');
+    }
+
     get DB_NAME(): string {
         return this.configService.getOrThrow<EnvSchemaType['DB_NAME']>('DB_NAME');
     }
@@ -130,6 +134,10 @@ export class AppConfigService {
 
     get MINIO_BUCKET(): string {
         return this.configService.getOrThrow<EnvSchemaType['MINIO_BUCKET']>("MINIO_BUCKET");
+    }
+
+    get DOWNLOAD_SECRET(): string {
+        return this.configService.getOrThrow<string>("DOWNLOAD_SECRET");
     }
 
     get CLAMAV_HOST(): string {

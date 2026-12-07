@@ -10,9 +10,11 @@ import { NotificationModule } from '../notification/notification.module';
 import { FileUploadService } from './services/file-upload.service';
 import { FileQueryService } from './services/fire-query.service';
 import { FileMutationService } from './services/fire-mutation.service';
+import { AntivirusModule } from 'src/infrastructure/antivirus/antivirus.module';
+import { AppConfigModule } from 'src/config/app_config.module';
 
 @Module({
-  imports: [StorageModule, DriveModule, FolderModule, ACLModule, ActivityModule, NotificationModule],
+  imports: [AppConfigModule, StorageModule, DriveModule, FolderModule, ACLModule, ActivityModule, NotificationModule, AntivirusModule],
   controllers: [FileController],
   providers: [FileService, FileUploadService, FileQueryService, FileMutationService],
   exports: [FileService]

@@ -4,6 +4,7 @@ export const EnvSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     APP_PORT: z.coerce.number().default(3000),
     ENABLE_SWAGGER: z.coerce.boolean().default(true),
+    API_URL: z.string(),
 
     DB_NAME: z.string(),
     DB_HOST: z.string().default('localhost'),
@@ -34,6 +35,7 @@ export const EnvSchema = z.object({
     MINIO_ROOT_USER: z.string(),
     MINIO_ROOT_PASSWORD: z.string(),
     MINIO_BUCKET: z.string(),
+    DOWNLOAD_SECRET: z.string(),
 
     CLAMAV_HOST: z.string().default("localhost"),
     CLAMAV_PORT: z.coerce.number(),
