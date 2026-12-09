@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client, UploadPartCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { AppConfigService } from "src/config/app_config.service";
 import { Readable } from "node:stream";
@@ -50,11 +50,9 @@ export class StorageService {
     }
 
     async generateUploadUrl(
-        sha256: string,
+        objectKey: string,
         mimeType: string,
     ) {
-        const objectKey = `uploads/${sha256}`;
-
         const command = new PutObjectCommand({
             Bucket: this.configService.MINIO_BUCKET,
             Key: objectKey,
@@ -96,6 +94,65 @@ export class StorageService {
                 contentType: null,
             };
         }
+    }
+
+    async createMultipartUpload(objectKey: string, mimeType: string) {
+        const command = new CreateMultipartUploadCommand({
+            Bucket: this.configService.MINIO_BUCKET,
+            Key: objectKey,
+            ContentType: mimeType,
+        });
+
+        const result = await this.s3Client.send(command);
+
+        if (!result.UploadId) {
+            throw new Error("Failed to initialize multipart upload");
+        }
+
+        return {
+            uploadId: result.UploadId,
+            objectKey,
+        };
+    }
+
+    async generatePartUploadUrl(objectKey: string, uploadId: string, partNumber: number) {
+        const command = new UploadPartCommand({
+            Bucket: this.configService.MINIO_BUCKET,
+            Key: objectKey,
+            UploadId: uploadId,
+            PartNumber: partNumber,
+        });
+
+        const url = await getSignedUrl(this.s3Client, command, {
+            expiresIn: 3600,
+        });
+
+        return {
+            partNumber,
+            url,
+        };
+    }
+
+    async completeMultipartUpload(objectKey: string, uploadId: string, parts: { ETag: string; PartNumber: number }[]) {
+        const command = new CompleteMultipartUploadCommand({
+            Bucket: this.configService.MINIO_BUCKET,
+            Key: objectKey,
+            UploadId: uploadId,
+            MultipartUpload: {
+                Parts: parts,
+            },
+        });
+        return this.s3Client.send(command);
+    }
+
+    async abortMultipartUpload(objectKey: string, uploadId: string) {
+        const command = new AbortMultipartUploadCommand({
+            Bucket: this.configService.MINIO_BUCKET,
+            Key: objectKey,
+            UploadId: uploadId,
+        });
+
+        return this.s3Client.send(command);
     }
 
     async generatePreviewURL(objectKey: string) {

@@ -8,6 +8,9 @@ import { FileUploadService } from "./services/file-upload.service";
 import { FileQueryService } from "./services/fire-query.service";
 import { FileMutationService } from "./services/fire-mutation.service";
 import type { Response } from "express";
+import { MultipartPartUrlsDTO } from "./dtos/multiple-part-urls.dto";
+import { AbortMultipartUploadDTO } from "./dtos/abort-multiple-upload.dto";
+import { CompleteMultipartUploadDTO } from "./dtos/complete-multiple-upload.dto";
 
 @Controller("file")
 export class FileController {
@@ -34,6 +37,35 @@ export class FileController {
     ) {
         return this.fileUploadService.completeUpload(req.user.id, dto);
     }
+
+
+    @Post("multipart/part-urls")
+    @UseGuards(JwtAuthGuard)
+    getMultipartPartUrls(
+        @Req() req: AuthenticatedRequest,
+        @Body() dto: MultipartPartUrlsDTO,
+    ) {
+        return this.fileUploadService.getMultipartPartUrls(req.user.id, dto);
+    }
+
+    @Post("multipart/complete")
+    @UseGuards(JwtAuthGuard)
+    completeMultipartUpload(
+        @Req() req: AuthenticatedRequest,
+        @Body() dto: CompleteMultipartUploadDTO,
+    ) {
+        return this.fileUploadService.completeMultipartUpload(req.user.id, dto);
+    }
+
+    @Post("multipart/abort")
+    @UseGuards(JwtAuthGuard)
+    abortMultipartUpload(
+        @Req() req: AuthenticatedRequest,
+        @Body() dto: AbortMultipartUploadDTO,
+    ) {
+        return this.fileUploadService.abortMultipartUpload(req.user.id, dto);
+    }
+
 
     @Get("drive/:id")
     @UseGuards(JwtAuthGuard)

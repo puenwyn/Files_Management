@@ -8,8 +8,8 @@ import { FilePreviewResponse, filePreviewResponseSchema } from "@/schemas/file/f
 import { FileListResponse, fileListResponseSchema, TrashFileListResponse, trashFileListResponseSchema } from "@/schemas/file/file-response.schema";
 import { RenameFileResponse, renameFileResponseSchema } from "@/schemas/file/rename-file-response.schema";
 import { RenameFileRequest } from "@/schemas/file/rename-file.schema";
-import { completeFileUploadResponseSchema, uploadResponseSchema } from "@/schemas/file/upload-file.schema";
-import { CompleteFileUploadResponse, CreateFileUploadPayload, UploadResponse } from "@/types/file-upload.type";
+import { completeFileUploadResponseSchema, multipartPartUrlsResponseSchema, uploadResponseSchema } from "@/schemas/file/upload-file.schema";
+import { AbortMultipartUploadPayload, CompleteFileUploadResponse, CompleteMultipartUploadPayload, CreateFileUploadPayload, MultipartPartUrlsPayload, MultipartPartUrlsResponse, UploadResponse } from "@/types/file-upload.type";
 import axios from "axios";
 
 export const fileService = {
@@ -19,6 +19,7 @@ export const fileService = {
                 "/file/upload",
                 payload,
             );
+
             const result = createApiResponseSchema(uploadResponseSchema).parse(response.data);
             return result.data!;
         } catch (error: unknown) {
@@ -26,20 +27,22 @@ export const fileService = {
 
             if (axios.isAxiosError(error)) {
                 const responseData = error.response?.data;
-                if (responseData.error?.code === ErrorCode.BAD_REQUEST) {
+
+                if (responseData?.error?.code === ErrorCode.BAD_REQUEST) {
                     throw new Error(
                         responseData.error.message ?? "Invalid upload request",
                     );
                 }
-                if (responseData.error?.code === ErrorCode.NOT_FOUND) {
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
                     throw new Error("Drive or folder not found");
                 }
-                if (responseData.error?.code === ErrorCode.FORBIDDEN) {
-                    throw new Error(
-                        "You don't have permission to upload here",
-                    );
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to upload here");
                 }
             }
+
             throw new Error("Can't connect to server");
         }
     },
@@ -48,48 +51,225 @@ export const fileService = {
         try {
             const response = await axiosClient.post(
                 "/file/complete-upload",
-                {
-                    fileVersionId,
-                },
+                { fileVersionId },
             );
-            const result = createApiResponseSchema(completeFileUploadResponseSchema).parse(response.data);
+
+            const result = createApiResponseSchema(
+                completeFileUploadResponseSchema
+            ).parse(response.data);
+
             return result.data!;
         } catch (error: unknown) {
             console.log("This is error", error);
+
             if (axios.isAxiosError(error)) {
                 const responseData = error.response?.data;
-                if (responseData.error?.code === ErrorCode.NOT_FOUND) {
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
                     throw new Error("Uploaded file was not found");
                 }
-                if (responseData.error?.code === ErrorCode.BAD_REQUEST) {
+
+                if (responseData?.error?.code === ErrorCode.BAD_REQUEST) {
                     throw new Error(
-                        responseData.error.message ??
-                        "Uploaded file is invalid",
+                        responseData.error.message ?? "Uploaded file is invalid",
                     );
                 }
-                if (responseData.error?.code === ErrorCode.FORBIDDEN) {
-                    throw new Error(
-                        "You don't have permission to complete this upload",
-                    );
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to complete this upload");
                 }
             }
+
             throw new Error("Can't connect to server");
         }
     },
 
-    uploadToStorage: async (url: string, file: File): Promise<void> => {
-        const response = await fetch(url, {
-            method: "PUT",
-            body: file,
-            headers: {
-                "Content-Type": file.type,
-            },
-        });
-        if (!response.ok) {
-            throw new Error(
-                `Upload failed with status ${response.status}`,
+    getMultipartPartUrls: async (
+        payload: MultipartPartUrlsPayload
+    ): Promise<MultipartPartUrlsResponse> => {
+        try {
+            const response = await axiosClient.post(
+                "/file/multipart/part-urls",
+                payload,
             );
+
+            const result = createApiResponseSchema(
+                multipartPartUrlsResponseSchema
+            ).parse(response.data);
+
+            return result.data!;
+        } catch (error: unknown) {
+            console.log("This is error", error);
+
+            if (axios.isAxiosError(error)) {
+                const responseData = error.response?.data;
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
+                    throw new Error("Upload session was not found");
+                }
+
+                if (responseData?.error?.code === ErrorCode.BAD_REQUEST) {
+                    throw new Error(
+                        responseData.error.message ?? "Invalid multipart upload request",
+                    );
+                }
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to upload this file");
+                }
+            }
+
+            throw new Error("Can't connect to server");
         }
+    },
+
+    completeMultipartUpload: async (
+        payload: CompleteMultipartUploadPayload
+    ): Promise<CompleteFileUploadResponse> => {
+        try {
+            const response = await axiosClient.post(
+                "/file/multipart/complete",
+                payload,
+            );
+
+            const result = createApiResponseSchema(
+                completeFileUploadResponseSchema
+            ).parse(response.data);
+
+            return result.data!;
+        } catch (error: unknown) {
+            console.log("This is error", error);
+
+            if (axios.isAxiosError(error)) {
+                const responseData = error.response?.data;
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
+                    throw new Error("Upload session was not found");
+                }
+
+                if (responseData?.error?.code === ErrorCode.BAD_REQUEST) {
+                    throw new Error(
+                        responseData.error.message ?? "Cannot complete multipart upload",
+                    );
+                }
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to complete this upload");
+                }
+            }
+
+            throw new Error("Can't connect to server");
+        }
+    },
+
+    abortMultipartUpload: async (
+        payload: AbortMultipartUploadPayload
+    ): Promise<void> => {
+        try {
+            await axiosClient.post(
+                "/file/multipart/abort",
+                payload,
+            );
+        } catch (error: unknown) {
+            console.log("This is error", error);
+
+            if (axios.isAxiosError(error)) {
+                const responseData = error.response?.data;
+
+                if (responseData?.error?.code === ErrorCode.NOT_FOUND) {
+                    throw new Error("Upload session was not found");
+                }
+
+                if (responseData?.error?.code === ErrorCode.FORBIDDEN) {
+                    throw new Error("You don't have permission to abort this upload");
+                }
+            }
+
+            throw new Error("Can't connect to server");
+        }
+    },
+
+    uploadToStorage: async (
+        url: string,
+        file: File,
+        onProgress?: (progress: number) => void
+    ): Promise<void> => {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+
+            xhr.open("PUT", url);
+            xhr.setRequestHeader(
+                "Content-Type",
+                file.type || "application/octet-stream",
+            );
+
+            xhr.upload.onprogress = event => {
+                if (event.lengthComputable) {
+                    onProgress?.(Math.round((event.loaded / event.total) * 100));
+                }
+            };
+
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    onProgress?.(100);
+                    resolve();
+                } else {
+                    reject(new Error(`Upload failed with status ${xhr.status}`));
+                }
+            };
+
+            xhr.onerror = () => reject(new Error("Network error while uploading"));
+            xhr.onabort = () => reject(new Error("Upload was aborted"));
+
+            xhr.send(file);
+        });
+    },
+
+    uploadMultipartPart: async (
+        url: string,
+        chunk: Blob,
+        partNumber: number,
+        onProgress?: (progress: number) => void
+    ): Promise<{ PartNumber: number; ETag: string }> => {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+
+            xhr.open("PUT", url);
+
+            xhr.upload.onprogress = event => {
+                if (event.lengthComputable) {
+                    onProgress?.(Math.round((event.loaded / event.total) * 100));
+                }
+            };
+
+            xhr.onload = () => {
+                if (xhr.status < 200 || xhr.status >= 300) {
+                    reject(new Error(`Part ${partNumber} upload failed with status ${xhr.status}`));
+                    return;
+                }
+
+                const etag = xhr.getResponseHeader("ETag");
+
+                if (!etag) {
+                    reject(new Error(
+                        "Cannot read ETag. Please check MinIO CORS configuration."
+                    ));
+                    return;
+                }
+
+                onProgress?.(100);
+
+                resolve({
+                    PartNumber: partNumber,
+                    ETag: etag,
+                });
+            };
+
+            xhr.onerror = () => reject(new Error(`Network error on part ${partNumber}`));
+            xhr.onabort = () => reject(new Error(`Part ${partNumber} was aborted`));
+
+            xhr.send(chunk);
+        });
     },
 
     getDriveFiles: async (driveId: string): Promise<FileListResponse> => {
@@ -306,5 +486,5 @@ export const fileService = {
         }
     },
 
-    
+
 }

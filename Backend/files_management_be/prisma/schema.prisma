@@ -60,6 +60,11 @@ enum ScanStatus {
   FAILED
 }
 
+enum UploadType {
+  SINGLE
+  MULTIPART
+}
+
 model User {
   id                    String         @id @default(uuid())
   fullName              String         @db.VarChar(100)
@@ -234,7 +239,7 @@ model File {
   fileVersions  FileVersion[] @relation("FileVersions")
   latestVersion FileVersion?  @relation("LatestFileVersion", fields: [latestVersionId], references: [id])
   acls          ACL[]
-  activities   Activity[]
+  activities    Activity[]
 
   @@unique([driveId, folderId, name, extension])
   @@index([driveId])
@@ -254,6 +259,8 @@ model FileVersion {
   isUploaded    Boolean    @default(false)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+  uploadId      String?
+  uploadType    UploadType @default(SINGLE)
 
   file      File         @relation("FileVersions", fields: [fileId], references: [id])
   blob      PhysicalBlob @relation(fields: [blobId], references: [id])

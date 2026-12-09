@@ -15,14 +15,31 @@ export const createFileUploadSchema = z.object({
     files: z.array(uploadFileMetadataSchema),
 });
 
-export const uploadItemResponseSchema = z.object({
+const uploadItemBaseSchema = z.object({
     label: z.string().uuid(),
     fileId: z.string().uuid(),
     fileVersionId: z.string().uuid(),
-    url: z.string().url(),
     objectKey: z.string(),
+});
+
+export const singleUploadItemResponseSchema = uploadItemBaseSchema.extend({
+    uploadType: z.literal("SINGLE"),
+    url: z.string().url(),
     expiresIn: z.number(),
 });
+
+export const multipartUploadItemResponseSchema = uploadItemBaseSchema.extend({
+    uploadType: z.literal("MULTIPART"),
+    uploadId: z.string(),
+    partSize: z.number().positive(),
+    totalParts: z.number().int().positive(),
+    expiresIn: z.number(),
+});
+
+export const uploadItemResponseSchema = z.discriminatedUnion("uploadType", [
+    singleUploadItemResponseSchema,
+    multipartUploadItemResponseSchema,
+]);
 
 export const uploadResponseSchema = z.object({
     message: z.string(),
@@ -37,4 +54,33 @@ export const completeFileUploadResponseSchema = z.object({
     message: z.string(),
     fileVersionId: z.string().uuid(),
     isUploaded: z.boolean(),
+});
+
+export const multipartPartUrlsSchema = z.object({
+    fileVersionId: z.string().uuid(),
+    partNumbers: z.array(z.number().int().positive()).min(1),
+});
+
+export const multipartPartUrlItemSchema = z.object({
+    partNumber: z.number().int().positive(),
+    url: z.string().url(),
+});
+
+export const multipartPartUrlsResponseSchema = z.object({
+    fileVersionId: z.string().uuid(),
+    parts: z.array(multipartPartUrlItemSchema),
+});
+
+export const completeMultipartUploadSchema = z.object({
+    fileVersionId: z.string().uuid(),
+    parts: z.array(
+        z.object({
+            PartNumber: z.number().int().positive(),
+            ETag: z.string().min(1),
+        })
+    ).min(1),
+});
+
+export const abortMultipartUploadSchema = z.object({
+    fileVersionId: z.string().uuid(),
 });
