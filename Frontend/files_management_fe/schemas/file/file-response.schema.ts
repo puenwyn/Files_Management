@@ -14,6 +14,7 @@ export const scanStatusSchema = z.enum([
     "SCANNING",
     "THREAT",
     "VALID",
+    "FAILED"
 ]);
 
 // ==================== OWNER ====================

@@ -12,9 +12,10 @@ import { FileQueryService } from './services/fire-query.service';
 import { FileMutationService } from './services/fire-mutation.service';
 import { AntivirusModule } from 'src/infrastructure/antivirus/antivirus.module';
 import { AppConfigModule } from 'src/config/app_config.module';
+import { QueueModule } from 'src/infrastructure/queue/queue.module';
 
 @Module({
-  imports: [AppConfigModule, StorageModule, DriveModule, FolderModule, ACLModule, ActivityModule, NotificationModule, AntivirusModule],
+  imports: [AppConfigModule, StorageModule, DriveModule, FolderModule, ACLModule, ActivityModule, NotificationModule, AntivirusModule, QueueModule],
   controllers: [FileController],
   providers: [FileService, FileUploadService, FileQueryService, FileMutationService],
   exports: [FileService]

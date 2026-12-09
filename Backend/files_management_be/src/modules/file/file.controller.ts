@@ -161,7 +161,7 @@ export class FileController {
             signature,
         );
 
-        res.setHeader("Content-Type", "application/octet-stream");
+        res.setHeader("Content-Type", result.mimeType || "application/octet-stream");
         res.setHeader(
             "Content-Disposition",
             `attachment; filename*=UTF-8''${encodeURIComponent(result.fileName)}`,

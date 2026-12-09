@@ -50,6 +50,11 @@ services:
     ports:
       - "127.0.0.1:3310:3310"
 
+    environment:
+     CLAMD_CONF_StreamMaxLength: 2G
+     CLAMD_CONF_MaxFileSize: 2G
+     CLAMD_CONF_MaxScanSize: 3G
+
     volumes:
       - clamav_data:/var/lib/clamav
 

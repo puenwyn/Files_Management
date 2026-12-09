@@ -27,6 +27,7 @@ import { CompleteMultipartUploadDTO } from "../dtos/complete-multiple-upload.dto
 import { AbortMultipartUploadDTO } from "../dtos/abort-multiple-upload.dto";
 
 import { UPLOAD_CONFIG } from "../constant/upload.constant";
+import { VirusScanQueue } from "src/infrastructure/queue/virus-scan/virus-scan.queue";
 
 @Injectable()
 export class FileUploadService {
@@ -36,7 +37,7 @@ export class FileUploadService {
         private readonly driveService: DriveService,
         private readonly folderService: FolderService,
         private readonly aclService: ACLService,
-        private readonly antivirusService: AntivirusService,
+        private readonly virusScanQueue: VirusScanQueue
     ) { }
 
     // ==============================
@@ -457,17 +458,6 @@ export class FileUploadService {
             );
         }
 
-        const scanResult = await this.antivirusService.scanFile(
-            fileVersion.id,
-            objectKey,
-        );
-
-        if (scanResult.status !== ScanStatus.VALID) {
-            throw new BadRequestException(
-                "File failed antivirus scan!",
-            );
-        }
-
         const updatedVersion = await this.prisma.$transaction(
             async (tx) => {
                 const currentVersion = await tx.fileVersion.findUnique({
@@ -538,6 +528,11 @@ export class FileUploadService {
 
                 return updated;
             },
+        );
+
+        await this.virusScanQueue.addScanJob(
+            fileVersion.id,
+            objectKey,
         );
 
         return {

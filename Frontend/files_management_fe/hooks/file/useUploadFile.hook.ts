@@ -10,7 +10,7 @@ interface UseUploadFilesProps {
     onSuccess?: () => void;
 }
 
-const CONCURRENT_PARTS = 3;
+const CONCURRENT_PARTS = 5;
 
 const getFileInfo = (file: File) => {
     const index = file.name.lastIndexOf(".");
@@ -144,6 +144,7 @@ export function useUploadFiles({
         upload: Extract<UploadItemResponse, { uploadType: "MULTIPART" }>,
         file: File
     ) => {
+
         const partNumbers = Array.from(
             { length: upload.totalParts },
             (_, index) => index + 1
@@ -175,6 +176,8 @@ export function useUploadFiles({
         };
 
         try {
+
+            const startTime = performance.now();
             for (
                 let index = 0;
                 index < response.parts.length;
@@ -218,6 +221,13 @@ export function useUploadFiles({
                 fileVersionId: upload.fileVersionId,
                 parts: uploadedParts,
             });
+
+
+
+            const endTime = performance.now();
+            console.log(
+                `Upload duration: ${((endTime - startTime) / 1000).toFixed(2)} seconds`
+            );
         } catch (error) {
             try {
                 await fileService.abortMultipartUpload({

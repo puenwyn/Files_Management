@@ -455,7 +455,10 @@ export class FileQueryService {
 
         return {
             stream,
-            fileName: fileVersion.file.name,
+            fileName: fileVersion.file.extension
+                ? `${fileVersion.file.name}.${fileVersion.file.extension}`
+                : fileVersion.file.name,
+            mimeType: fileVersion.mimeType,
             size: fileVersion.size,
         };
     }
